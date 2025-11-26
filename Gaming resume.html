@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GAMER_TAG | LEVEL 99 ARCHITECT</title>
+    
+    <!-- FONTS: Sci-Fi & HUD Styles -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- LIBRARIES -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <style>
+        :root {
+            --neon-green: #00ff41; /* Razer/Matrix Green */
+            --neon-purple: #bd00ff; /* Cyberpunk Purple */
+            --neon-cyan: #00f3ff; /* Future Tech Blue */
+            --void-bg: #050505;
+            --hud-bg: rgba(0, 20, 0, 0.7);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none; /* Custom cursor only */ }
+        
+        body {
+            background-color: var(--void-bg);
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+            height: 100vh;
+        }
+
+        /* --- CROSSHAIR CURSOR --- */
+        .cursor-outer {
+            position: fixed; width: 40px; height: 40px;
+            border: 2px solid var(--neon-green); border-radius: 50%;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 9999;
+            transition: width 0.2s, height 0.2s, border-color 0.2s;
+            mix-blend-mode: exclusion;
+        }
+        .cursor-inner {
+            position: fixed; width: 6px; height: 6px;
+            background: var(--neon-green); border-radius: 50%;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 9999;
+        }
+        /* Sniper Mode (Hover state) */
+        .cursor-outer.locked {
+            width: 60px; height: 60px;
+            border: 2px dashed var(--neon-cyan);
+            animation: spin 4s linear infinite;
+        }
+        .cursor-outer.locked::after {
+            content: ''; position: absolute; top: 50%; left: 50%;
+            width: 100%; height: 1px; background: var(--neon-cyan);
+            transform: translate(-50%, -50%);
+        }
+        .cursor-outer.locked::before {
+            content: ''; position: absolute; top: 50%; left: 50%;
+            width: 1px; height: 100%; background: var(--neon-cyan);
+            transform: translate(-50%, -50%);
+        }
+
+        /* --- 3D CANVAS --- */
+        #game-engine {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+        }
+
+        /* --- SCANLINE OVERLAY (CRT Effect) --- */
+        .crt-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none; z-index: 100;
+        }
+
+        /* --- HUD INTERFACE --- */
+        .hud-layer {
+            position: relative; z-index: 10;
+            padding: 40px; height: 100vh;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+
+        /* Top Bar */
+        .hud-top {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.3);
+            padding-bottom: 20px;
+        }
+        .player-id {
+            font-family: 'Orbitron'; font-size: 1.5rem; letter-spacing: 2px;
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+        .hp-bar {
+            width: 200px; height: 20px; border: 1px solid var(--neon-green);
+            background: rgba(0,0,0,0.5); transform: skewX(-20deg);
+            position: relative;
+        }
+        .hp-fill {
+            width: 100%; height: 100%; background: var(--neon-green);
+            box-shadow: 0 0 10px var(--neon-green);
+            animation: pulse-hp 2s infinite;
+        }
+
+        /* Main Content */
+        .main-stage {
+            text-align: center;
+            position: relative;
+        }
+        .hero-title {
+            font-family: 'Orbitron'; font-weight: 900; font-size: 8vw;
+            line-height: 0.9; text-transform: uppercase;
+            color: #fff; position: relative;
+            text-shadow: 4px 4px 0px var(--neon-purple);
+        }
+        .hero-subtitle {
+            font-size: 1.5rem; color: var(--neon-cyan); letter-spacing: 5px;
+            margin-top: 20px; background: rgba(0,0,0,0.6); display: inline-block;
+            padding: 5px 20px; border: 1px solid var(--neon-cyan);
+        }
+
+        /* Quest Cards (Projects) */
+        .quest-grid {
+            position: absolute; width: 100%; bottom: 100px; left: 0;
+            display: flex; justify-content: center; gap: 20px;
+            opacity: 0; pointer-events: none; /* Hidden initially */
+            transform: translateY(50px);
+            transition: 0.5s;
+        }
+        .quest-card {
+            width: 250px; height: 350px;
+            background: rgba(0, 20, 0, 0.8);
+            border: 2px solid var(--neon-green);
+            clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+            padding: 20px; text-align: left;
+            position: relative; transition: 0.3s;
+        }
+        .quest-card:hover { transform: translateY(-20px) scale(1.05); background: rgba(0, 50, 0, 0.9); border-color: var(--neon-cyan); z-index: 10; }
+        .rarity { color: #ffd700; font-weight: bold; font-size: 0.8rem; margin-bottom: 10px; display: block; }
+
+        /* Buttons (Loot Actions) */
+        .loot-btn {
+            margin-top: 40px; padding: 20px 60px;
+            font-family: 'Orbitron'; font-size: 1.2rem; font-weight: bold;
+            color: var(--void-bg); background: var(--neon-green);
+            border: none; clip-path: polygon(10% 0, 100% 0, 100% 60%, 90% 100%, 0 100%, 0 40%);
+            cursor: none; /* Using custom cursor */
+            transition: 0.2s; text-decoration: none; display: inline-block;
+        }
+        .loot-btn:hover {
+            background: #fff;
+            box-shadow: 0 0 30px #fff;
+            transform: scale(1.1);
+        }
+
+        /* Bottom Stats */
+        .hud-bottom {
+            display: flex; gap: 40px; font-family: 'Orbitron'; font-size: 0.8rem;
+            color: var(--neon-cyan); opacity: 0.8;
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes spin { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+        @keyframes pulse-hp { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* Mobile Fix */
+        @media(max-width: 768px) {
+            .hero-title { font-size: 15vw; }
+            .quest-grid { display: none; } /* Simplified for mobile */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- AUDIO (Optional: User has to interact to play) -->
+    <!-- <audio id="bgm" loop><source src="cyber_theme.mp3" type="audio/mp3"></audio> -->
+
+    <div class="crt-overlay"></div>
+    <div class="cursor-outer"></div>
+    <div class="cursor-inner"></div>
+    <div id="game-engine"></div>
+
+    <div class="hud-layer">
+        <!-- TOP HUD -->
+        <div class="hud-top">
+            <div class="player-id">
+                PLAYER: <span style="color:var(--neon-green)">SAJJAD_ACADEMY</span>
+                <div style="font-size: 0.8rem; color: #888; font-family: 'Rajdhani'">CLASS: FULL STACK MAGE</div>
+            </div>
+            <div style="text-align: right;">
+                <div style="margin-bottom: 5px; font-size: 0.8rem;">SHIELD INTEGRITY</div>
+                <div class="hp-bar"><div class="hp-fill"></div></div>
+            </div>
+        </div>
+
+        <!-- CENTER STAGE -->
+        <div class="main-stage">
+            <h1 class="hero-title">GAME<br>OVER</h1>
+            <div class="hero-subtitle">JUST KIDDING. PRESS START.</div>
+            
+            <br>
+            <button class="loot-btn" onclick="engageWarp()">ENTER_WORLD</button>
+        </div>
+
+        <!-- QUESTS (Revealed after click) -->
+        <div class="quest-grid">
+            <!-- Item 1 -->
+            <div class="quest-card">
+                <span class="rarity">★ LEGENDARY ITEM</span>
+                <h3 style="font-family:'Orbitron'; color:var(--neon-green)">3D ENGINE</h3>
+                <p style="margin-top:10px; font-size:0.9rem; color:#ccc;">
+                    Custom built WebGL rendering engine capable of handling 1M particles.
+                </p>
+                <div style="position: absolute; bottom: 20px; right: 20px; font-size: 2rem; opacity: 0.2;">01</div>
+            </div>
+            <!-- Item 2 -->
+            <div class="quest-card" style="border-color: var(--neon-purple)">
+                <span class="rarity" style="color: var(--neon-purple)">★ EPIC LOOT</span>
+                <h3 style="font-family:'Orbitron'; color:var(--neon-purple)">REACT CORE</h3>
+                <p style="margin-top:10px; font-size:0.9rem; color:#ccc;">
+                    High-performance dashboard built for e-sports analytics and streaming data.
+                </p>
+                <div style="position: absolute; bottom: 20px; right: 20px; font-size: 2rem; opacity: 0.2;">02</div>
+            </div>
+            <!-- Item 3 -->
+            <div class="quest-card" style="border-color: var(--neon-cyan)">
+                <span class="rarity" style="color: var(--neon-cyan)">★ RARE DROP</span>
+                <h3 style="font-family:'Orbitron'; color:var(--neon-cyan)">API GATEWAY</h3>
+                <p style="margin-top:10px; font-size:0.9rem; color:#ccc;">
+                    Secure backend infrastructure handling thousands of requests per second.
+                </p>
+                <div style="position: absolute; bottom: 20px; right: 20px; font-size: 2rem; opacity: 0.2;">03</div>
+            </div>
+        </div>
+
+        <!-- BOTTOM HUD -->
+        <div class="hud-bottom">
+            <div>FPS: <span id="fps-counter">60</span></div>
+            <div>PING: 12ms</div>
+            <div>SERVER: US_EAST_1</div>
+            <div>LOCATION: [UNKNOWN_SECTOR]</div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. THE GAME ENGINE (THREE.JS) ---
+        const scene = new THREE.Scene();
+        // Fog gives the "Void" distance effect
+        scene.fog = new THREE.FogExp2(0x050505, 0.003);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('game-engine').appendChild(renderer.domElement);
+
+        // --- THE "INFINITE" TERRAIN (Tron Grid) ---
+        const gridHelper = new THREE.GridHelper(200, 50, 0x00ff41, 0xbd00ff);
+        scene.add(gridHelper);
+
+        // Create a floor plane under the grid to block view
+        const planeGeometry = new THREE.PlaneGeometry(200, 200);
+        const planeMaterial = new THREE.MeshBasicMaterial({ color: 0x050505 });
+        const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.y = -0.1;
+        scene.add(plane);
+
+        // --- THE "LOOT CRYSTAL" (Floating Artifact) ---
+        const crystalGeo = new THREE.IcosahedronGeometry(2, 0);
+        
+        // Wireframe (Outer Shell)
+        const wireMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true });
+        const crystalWire = new THREE.Mesh(crystalGeo, wireMat);
+        
+        // Inner Core (Glowing)
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        const crystalCore = new THREE.Mesh(crystalGeo, coreMat);
+        crystalCore.scale.set(0.9, 0.9, 0.9);
+
+        const artifact = new THREE.Group();
+        artifact.add(crystalWire);
+        artifact.add(crystalCore);
+        scene.add(artifact);
+
+        artifact.position.y = 4;
+        artifact.position.z = -10;
+
+        // --- FLYING PARTICLES (Stars/Debris) ---
+        const particlesGeo = new THREE.BufferGeometry();
+        const pCount = 1000;
+        const pPos = new Float32Array(pCount * 3);
+        for(let i=0; i<pCount*3; i++) {
+            pPos[i] = (Math.random() - 0.5) * 100;
+        }
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const particlesMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.1 });
+        const starField = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(starField);
+
+
+        // --- GAME LOOP VARIABLES ---
+        let speed = 0.2; // Flight speed
+        let time = 0;
+        let warpActive = false;
+
+        camera.position.y = 3;
+        camera.position.z = 5;
+
+        // --- ANIMATION ---
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+
+            // 1. Flight Simulation
+            // Move grid towards camera
+            gridHelper.position.z += speed;
+            plane.position.z += speed;
+            if(gridHelper.position.z > 4) { gridHelper.position.z = 0; plane.position.z = 0; }
+
+            // Move stars towards camera (Warp effect)
+            const positions = starField.geometry.attributes.position.array;
+            for(let i=2; i<pCount*3; i+=3) {
+                positions[i] += speed * 3; // Stars move faster
+                if(positions[i] > 10) { positions[i] = -100; } // Reset to back
+            }
+            starField.geometry.attributes.position.needsUpdate = true;
+
+            // 2. Artifact Animation
+            artifact.rotation.x += 0.01;
+            artifact.rotation.y += 0.02;
+            // Float up and down
+            artifact.position.y = 4 + Math.sin(time) * 0.5;
+
+            // 3. Camera Sway (Like a cockpit)
+            camera.rotation.z = Math.sin(time * 0.5) * 0.02;
+
+            // 4. Update FPS Counter randomly
+            if(Math.random() > 0.9) document.getElementById('fps-counter').innerText = Math.floor(58 + Math.random() * 5);
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+
+        // --- INTERACTION LOGIC ---
+
+        // 1. Custom Aim Cursor
+        const cursorOut = document.querySelector('.cursor-outer');
+        const cursorIn = document.querySelector('.cursor-inner');
+        
+        document.addEventListener('mousemove', (e) => {
+            cursorIn.style.left = e.clientX + 'px';
+            cursorIn.style.top = e.clientY + 'px';
+            
+            // Lag for the outer ring (Weapon weight feel)
+            setTimeout(() => {
+                cursorOut.style.left = e.clientX + 'px';
+                cursorOut.style.top = e.clientY + 'px';
+            }, 50);
+
+            // Parallax the Artifact based on mouse
+            const x = (e.clientX / window.innerWidth) * 2 - 1;
+            const y = -(e.clientY / window.innerHeight) * 2 + 1;
+            artifact.rotation.x += y * 0.05;
+            artifact.rotation.y += x * 0.05;
+        });
+
+        // 2. Hover Locking System
+        document.querySelectorAll('button, .quest-card').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                cursorOut.classList.add('locked');
+            });
+            el.addEventListener('mouseleave', () => {
+                cursorOut.classList.remove('locked');
+            });
+        });
+
+        // 3. "WARP" Button Logic
+        function engageWarp() {
+            if(warpActive) return;
+            warpActive = true;
+
+            // Visual effects for Warp
+            const tl = gsap.timeline();
+
+            // 1. Text explodes
+            tl.to('.hero-title, .hero-subtitle, .loot-btn', {
+                scale: 5, opacity: 0, duration: 0.5, ease: "power2.in"
+            })
+            // 2. Speed up the 3D engine variables
+            .to(window, { speed: 2, duration: 2 }, "-=0.5") // Accelerate
+            
+            // 3. Reveal the "Quest Grid" (Inventory)
+            .to('.quest-grid', {
+                pointerEvents: "all", opacity: 1, y: 0, duration: 0.5, delay: 0.5
+            })
+            .to('.hero-title', { 
+                text: "INVENTORY", scale: 1, opacity: 1, duration: 0.1, 
+                onStart: () => { document.querySelector('.hero-title').innerText = "LOADOUT"; }
+            });
+
+            // Camera FOV shift for speed effect
+            gsap.to(camera, { fov: 100, duration: 1, yoyo: true, repeat: 1, onUpdate: () => camera.updateProjectionMatrix() });
+        }
+
+        // Resize Handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAJJU | FULL STACK ARCHITECT</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #0f172a; /* Slate 900 */
+            --primary: #6366f1; /* Indigo */
+            --secondary: #ec4899; /* Pink */
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* --- 3D CANVAS (Fixed Background) --- */
+        #voxel-grid {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            opacity: 0.8;
+        }
+
+        /* --- LAYOUT --- */
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 5%; }
+        section { min-height: 100vh; display: flex; align-items: center; position: relative; padding: 80px 0; }
+
+        /* --- HEADER (Glassmorphism) --- */
+        nav {
+            position: fixed; top: 0; width: 100%; z-index: 100;
+            padding: 20px 5%;
+            display: flex; justify-content: space-between; align-items: center;
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            background: rgba(15, 23, 42, 0.8);
+        }
+        .logo { font-weight: 800; font-size: 1.5rem; letter-spacing: -1px; }
+        .logo span { color: var(--primary); }
+
+        /* --- HERO SECTION --- */
+        .hero-content { max-width: 600px; position: relative; z-index: 2; }
+        
+        .code-badge {
+            display: inline-block; padding: 8px 16px;
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid var(--primary);
+            border-radius: 50px;
+            color: var(--primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem; margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 5rem; line-height: 1; font-weight: 800;
+            background: linear-gradient(135deg, #fff 0%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 30px;
+        }
+
+        .profile-card {
+            position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+            width: 300px; height: 400px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            transition: 0.5s;
+        }
+        .profile-card:hover { transform: translateY(-55%) scale(1.02); border-color: var(--primary); }
+        .profile-img { width: 100%; height: 70%; object-fit: cover; }
+        .profile-info { padding: 20px; }
+
+        /* --- BUTTONS --- */
+        .btn-primary {
+            display: inline-flex; align-items: center; gap: 10px;
+            padding: 16px 32px;
+            background: var(--primary); color: white;
+            border-radius: 8px; text-decoration: none;
+            font-weight: 600; transition: 0.3s;
+            border: 1px solid var(--primary);
+        }
+        .btn-primary:hover { background: transparent; color: var(--primary); box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+
+        /* --- PROJECTS (Cards) --- */
+        .grid-cards {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px; width: 100%;
+        }
+        .project-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 30px;
+            transition: 0.3s;
+            cursor: pointer;
+            position: relative; overflow: hidden;
+        }
+        .project-card:hover { border-color: var(--primary); transform: translateY(-10px); }
+        .project-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 5px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            transform: scaleX(0); transform-origin: left; transition: 0.3s;
+        }
+        .project-card:hover::before { transform: scaleX(1); }
+
+        .tech-stack {
+            display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px;
+        }
+        .tech-tag {
+            font-family: 'JetBrains Mono'; font-size: 0.75rem;
+            padding: 4px 8px; background: rgba(255,255,255,0.05);
+            border-radius: 4px; color: var(--text-muted);
+        }
+
+        /* --- RESPONSIVE --- */
+        @media(max-width: 900px) {
+            h1 { font-size: 3.5rem; }
+            .profile-card { position: relative; width: 100%; height: auto; transform: none; top: auto; right: auto; margin-top: 40px; }
+            .profile-card:hover { transform: translateY(-5px); }
+            section { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="voxel-grid"></div>
+
+    <nav>
+        <div class="logo">SAJJAD<span>ACADEMY</span></div>
+        <a href="#contact" class="btn-primary" style="padding: 10px 20px; font-size: 0.9rem;">HIRE ME</a>
+    </nav>
+
+    <section>
+        <div class="container" style="position: relative; width: 100%;">
+            <div class="hero-content">
+                <span class="code-badge">&lt;Hello world /&gt;</span>
+                <h1>BUILDING THE<br>DIGITAL<br>INFRASTRUCTURE.</h1>
+                <p style="font-size: 1.2rem; color: var(--text-muted); margin-bottom: 40px; line-height: 1.6;">
+                    Full Stack Developer specializing in scalable web applications, 
+                    clean architecture, and interactive 3D user experiences.
+                </p>
+                <div style="display: flex; gap: 20px;">
+                    <a href="YOUR_RESUME.pdf" download class="btn-primary">
+                        <span>DOWNLOAD CV</span>
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                    </a>
+                    <a href="#projects" style="padding: 16px 32px; color: var(--text-main); text-decoration: none; border: 1px solid var(--border); border-radius: 8px;">View Work</a>
+                </div>
+            </div>
+
+            <div class="profile-card">
+                <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=1000&auto=format&fit=crop" class="profile-img" alt="Sajju">
+                <div class="profile-info">
+                    <h3 style="margin-bottom: 5px;">Sajju</h3>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;">Senior Web Architect</p>
+                    <div style="margin-top: 15px; display: flex; gap: 10px;">
+                        <span style="width: 10px; height: 10px; background: #22c55e; border-radius: 50%;"></span>
+                        <span style="font-size: 0.8rem; font-family: 'JetBrains Mono'">Available for work</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="projects">
+        <div class="container">
+            <h2 style="font-size: 2.5rem; margin-bottom: 50px;">FEATURED DEPLOYS</h2>
+            <div class="grid-cards">
+                <div class="project-card">
+                    <h3>E-COMMERCE DASHBOARD</h3>
+                    <p style="color: var(--text-muted); margin: 15px 0;">A high-performance analytics dashboard for Shopify stores using React and GraphQL.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">React.js</span>
+                        <span class="tech-tag">Node.js</span>
+                        <span class="tech-tag">MongoDB</span>
+                    </div>
+                </div>
+                <div class="project-card">
+                    <h3>SAAS LANDING ENGINE</h3>
+                    <p style="color: var(--text-muted); margin: 15px 0;">An automated landing page generator built with Next.js and Tailwind CSS.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">Next.js 14</span>
+                        <span class="tech-tag">Tailwind</span>
+                        <span class="tech-tag">Vercel</span>
+                    </div>
+                </div>
+                <div class="project-card">
+                    <h3>REALTIME CHAT APP</h3>
+                    <p style="color: var(--text-muted); margin: 15px 0;">End-to-end encrypted messaging platform using WebSockets.</p>
+                    <div class="tech-stack">
+                        <span class="tech-tag">Socket.io</span>
+                        <span class="tech-tag">Redis</span>
+                        <span class="tech-tag">Docker</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // --- 3D ISOMETRIC VOXEL GRID ---
+        // This visualizes the "Building Blocks" of web development
+
+        const scene = new THREE.Scene();
+        // Orthographic camera for that "Isometric/Architectural" look
+        const aspect = window.innerWidth / window.innerHeight;
+        const d = 20;
+        const camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 1, 1000);
+        
+        // Isometric angle
+        camera.position.set(20, 20, 20); 
+        camera.lookAt(scene.position);
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('voxel-grid').appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 20, 10);
+        scene.add(dirLight);
+
+        // INSTANCED MESH (High Performance for many blocks)
+        const geometry = new THREE.BoxGeometry(1, 1, 1);
+        const material = new THREE.MeshLambertMaterial({ color: 0x6366f1 }); // Indigo base
+        
+        const gridSize = 15;
+        const count = gridSize * gridSize;
+        const mesh = new THREE.InstancedMesh(geometry, material, count);
+        
+        // Positioning variables
+        const dummy = new THREE.Object3D();
+        const initialY = new Float32Array(count); // Store original heights
+        
+        let i = 0;
+        for (let x = 0; x < gridSize; x++) {
+            for (let z = 0; z < gridSize; z++) {
+                dummy.position.set(x * 1.2 - (gridSize * 1.2 / 2), 0, z * 1.2 - (gridSize * 1.2 / 2));
+                dummy.updateMatrix();
+                mesh.setMatrixAt(i, dummy.matrix);
+                
+                // Keep the y pos for later
+                initialY[i] = 0; 
+                
+                // Color variation
+                const color = new THREE.Color();
+                // Create a gradient from indigo to slate
+                color.setHSL(0.65, 0.8, 0.5 + Math.random() * 0.2); 
+                mesh.setColorAt(i, color);
+                
+                i++;
+            }
+        }
+        scene.add(mesh);
+
+        // --- ANIMATION & INTERACTION ---
+        const clock = new THREE.Clock();
+        let mouse = new THREE.Vector2();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+
+            let i = 0;
+            for (let x = 0; x < gridSize; x++) {
+                for (let z = 0; z < gridSize; z++) {
+                    
+                    // 1. Base Wave Animation (Breathing DOM)
+                    const offset = (x + z) * 0.3;
+                    let y = Math.sin(time * 1.5 + offset) * 0.5;
+
+                    // 2. Mouse Interaction (Ripple Effect)
+                    // Calculate distance from center (simplified for demo, assumes center screen is 0,0)
+                    // In a real app we'd map mouse screen coords to world coords
+                    const worldX = x * 1.2 - (gridSize * 1.2 / 2);
+                    const worldZ = z * 1.2 - (gridSize * 1.2 / 2);
+                    
+                    // Simple interaction: wave moves toward mouse direction
+                    const dist = Math.sqrt(Math.pow(worldX - mouse.x * 10, 2) + Math.pow(worldZ - mouse.y * 10, 2));
+                    
+                    if(dist < 5) {
+                        y += (5 - dist) * 0.8; // Raise blocks near mouse
+                    }
+
+                    dummy.position.set(worldX, y, worldZ);
+                    dummy.scale.set(1, 1 + Math.max(0, y), 1); // Stretch vertically based on height
+                    dummy.updateMatrix();
+                    mesh.setMatrixAt(i, dummy.matrix);
+                    i++;
+                }
+            }
+            mesh.instanceMatrix.needsUpdate = true;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- EVENTS ---
+        window.addEventListener('mousemove', (e) => {
+            // Normalize mouse (-1 to 1)
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        window.addEventListener('resize', () => {
+            const aspect = window.innerWidth / window.innerHeight;
+            camera.left = -d * aspect;
+            camera.right = d * aspect;
+            camera.top = d;
+            camera.bottom = -d;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // GSAP Intro
+        gsap.from(".hero-content > *", {
+            y: 30, opacity: 0, duration: 1, stagger: 0.1, ease: "power2.out", delay: 0.5
+        });
+        gsap.from(".profile-card", {
+            x: 50, opacity: 0, duration: 1, ease: "power2.out", delay: 0.8
+        });
+
+    </script>
+</body>
+</html>

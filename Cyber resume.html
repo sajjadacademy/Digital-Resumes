@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ROOT_USER | SYSTEM OVERRIDE</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Fira+Code:wght@300;500&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FilmShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/FilmPass.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        :root {
+            --color-bg: #020202;
+            --color-term-green: #00ff41; /* Classic Terminal */
+            --color-alert: #ffb300; /* Amber warning */
+            --color-data: #00d0ff; /* Cyber blue */
+            --font-head: 'Chakra Petch', sans-serif;
+            --font-mono: 'Fira Code', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: crosshair; }
+        
+        body {
+            background-color: var(--color-bg);
+            color: var(--color-term-green);
+            font-family: var(--font-mono);
+            overflow-x: hidden;
+        }
+
+        /* --- CRT SCREEN EFFECTS --- */
+        body::after {
+            content: "";
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none; z-index: 9999;
+            opacity: 0.6;
+        }
+
+        #webgl-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
+        }
+
+        /* --- BOOT SEQUENCE --- */
+        #boot-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--color-bg); color: var(--color-term-green);
+            padding: 50px; z-index: 10000; font-size: 0.8rem;
+        }
+
+        /* --- LAYOUT --- */
+        .container { max-width: 1400px; margin: 0 auto; padding: 0 5%; }
+        section { min-height: 90vh; display: flex; align-items: center; position: relative; padding: 100px 0; border-bottom: 1px dashed #00ff4133; }
+        
+        .section-header {
+            font-family: var(--font-head);
+            font-size: 3rem;
+            text-transform: uppercase;
+            margin-bottom: 50px;
+            color: var(--color-data);
+            text-shadow: 0 0 10px var(--color-data);
+        }
+        .section-header::before { content: '>_ '; color: var(--color-term-green); }
+
+        /* --- HERO SECTION & HUD --- */
+        .hero-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 50px; align-items: center; }
+        .glitch-text {
+            font-family: var(--font-head); font-size: 6vw; line-height: 1;
+            color: #fff; text-shadow: 2px 2px var(--color-term-green), -2px -2px var(--color-alert);
+        }
+
+        .hud-profile-container {
+            position: relative;
+            padding: 20px;
+            border: 2px solid var(--color-term-green);
+            background: rgba(0, 255, 65, 0.05);
+        }
+        /*Corner markers*/
+        .hud-profile-container::before { content: ''; position: absolute; top: -5px; left: -5px; width: 30px; height: 30px; border-top: 2px solid var(--color-alert); border-left: 2px solid var(--color-alert); }
+        .hud-profile-container::after { content: ''; position: absolute; bottom: -5px; right: -5px; width: 30px; height: 30px; border-bottom: 2px solid var(--color-alert); border-right: 2px solid var(--color-alert); }
+        
+        .profile-img {
+            width: 100%; aspect-ratio: 1/1; object-fit: cover;
+            filter: grayscale(100%) sepia(100%) hue-rotate(90deg) brightness(0.8) contrast(1.2);
+            mix-blend-mode: hard-light;
+        }
+
+        /* --- TERMINAL BUTTON --- */
+        .exec-btn {
+            margin-top: 30px;
+            display: inline-block;
+            padding: 15px 40px;
+            background: var(--color-term-green);
+            color: var(--color-bg);
+            font-weight: bold; text-decoration: none; text-transform: uppercase;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+            transition: 0.2s;
+            position: relative;
+        }
+        .exec-btn:hover { background: var(--color-alert); color: #000; box-shadow: 0 0 20px var(--color-alert); }
+        .exec-btn::before { content: '[ EXECUTE: '; } .exec-btn::after { content: ' ]'; }
+
+        /* --- WORK MODULES --- */
+        .data-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 30px; }
+        .data-packet {
+            border: 1px solid var(--color-data);
+            background: rgba(0, 208, 255, 0.05);
+            padding: 20px;
+            transition: 0.3s;
+        }
+        .data-packet:hover { border-color: var(--color-alert); background: rgba(255, 179, 0, 0.1); transform: translateY(-5px); }
+        .packet-header { border-bottom: 1px solid var(--color-data); margin-bottom: 15px; padding-bottom: 10px; display: flex; justify-content: space-between;}
+
+        /* --- SKILLS MONITOR --- */
+        .sys-monitor { display: flex; flex-wrap: wrap; gap: 20px; }
+        .monitor-block { flex: 1 1 200px; border: 1px solid var(--color-term-green); padding: 15px; }
+        .progress-bar { height: 10px; background: #333; margin-top: 10px; position: relative; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--color-term-green); width: 0%; animation: loadBar 2s ease-out forwards; }
+
+        @keyframes loadBar { to { width: var(--target-width); } }
+        @media(max-width: 768px) { .hero-grid { grid-template-columns: 1fr; } .glitch-text { font-size: 12vw; } }
+    </style>
+</head>
+<body>
+
+    <div id="boot-screen">
+        > BIOS VERSION 4.02.88<br>
+        > CHECKING NVRAM... OK<br>
+        > INITIALIZING QUANTUM CORE...<br>
+		> SAJJAD ACADEMY<br>
+        <span id="boot-text"></span>
+    </div>
+
+    <div id="webgl-canvas"></div>
+
+    <main>
+        <section id="terminal">
+            <div class="container hero-grid">
+                <div>
+                    <div style="color: var(--color-alert); margin-bottom: 20px;">/// UNAUTHORIZED ACCESS DETECTED</div>
+                    <h1 class="glitch-text">SYSTEM<br>ARCHITECT.<br>DORK.</h1>
+                    <p style="max-width: 500px; margin: 30px 0; line-height: 1.6;">
+                        > WARNING: This user specializes in high-complexity systems, 4D data visualization, and breaking things until they work better. Proceed with caution.
+                    </p>
+                    <a href="YOUR_RESUME.pdf" download class="exec-btn">INIT_DOWNLOAD_CV</a>
+                </div>
+                
+                <div class="hud-profile-container">
+                    <div style="position: absolute; top: 10px; right: 10px; color: var(--color-alert);">[LIVE FEED]</div>
+                    <img src="1.jpg" alt="User Scan" class="profile-img">
+                    <div style="margin-top: 10px; display: flex; justify-content: space-between; font-size: 0.8rem;">
+                        <span>ID: ROOT_ADMIN</span>
+                        <span style="color: var(--color-term-green)">STATUS: ONLINE</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="logs">
+            <div class="container">
+                <h2 class="section-header">MISSION_LOGS</h2>
+                <div class="data-grid">
+                    <div class="data-packet">
+                        <div class="packet-header">
+                            <span>PROJECT: NEURAL_NET</span>
+                            <span style="color: var(--color-alert)">[SECURE]</span>
+                        </div>
+                        <p>> Developed generative AI models for predictive UI. Reduced latency by 400ms using WebAssembly.</p>
+                        <div style="margin-top: 20px; font-size: 0.8rem; color: var(--color-data);">STACK: PYTHON / TENSORFLOW / WASM</div>
+                    </div>
+                     <div class="data-packet">
+                        <div class="packet-header">
+                            <span>PROJECT: HYPER_CUBE_UI</span>
+                            <span>[PUBLIC]</span>
+                        </div>
+                        <p>> Built a 4D data visualization dashboard for decentralized finance protocols using raw WebGL.</p>
+                        <div style="margin-top: 20px; font-size: 0.8rem; color: var(--color-data);">STACK: THREE.JS / GLSL / SOLIDITY</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="core">
+            <div class="container">
+                <h2 class="section-header">CORE_CAPABILITIES</h2>
+                <div class="sys-monitor">
+                    <div class="monitor-block">
+                        <div>JAVASCRIPT / TS</div>
+                        <div class="progress-bar"><div class="progress-fill" style="--target-width: 95%"></div></div>
+                    </div>
+                    <div class="monitor-block">
+                        <div>SHADER CODE (GLSL)</div>
+                        <div class="progress-bar"><div class="progress-fill" style="--target-width: 85%"></div></div>
+                    </div>
+                    <div class="monitor-block">
+                        <div>BACKEND OPS</div>
+                        <div class="progress-bar"><div class="progress-fill" style="--target-width: 75%; background: var(--color-alert)"></div></div>
+                    </div>
+                    <div class="monitor-block">
+                        <div>CYBERNETICS</div>
+                        <div class="progress-bar"><div class="progress-fill" style="--target-width: 60%; background: var(--color-data)"></div></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="transmit">
+            <div class="container">
+                <h2 class="section-header">ESTABLISH_UPLINK</h2>
+                <div style="border: 1px solid var(--color-term-green); padding: 40px; max-width: 600px;">
+                    <p>> CHANNEL OPEN. SEND ENCRYPTED MESSAGE?</p>
+                    <br>
+                    <a href="mailto:you@example.com" class="exec-btn" style="background: transparent; border: 1px solid var(--color-term-green); color: var(--color-term-green);">INIT_EMAIL_PROTOCOL</a>
+                    <div style="margin-top: 40px; display: flex; gap: 20px;">
+                        <a href="#" style="color: var(--color-data); text-decoration: none;">[ GITHUB ]</a>
+                        <a href="#" style="color: var(--color-data); text-decoration: none;">[ TWITTER ]</a>
+                        <a href="#" style="color: var(--color-data); text-decoration: none;">[ MATRIX ]</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="x-shader/x-vertex" id="vertexShader">
+        uniform float uTime;
+        attribute float aRandom;
+        varying float vRandom;
+
+        // Rotation matrix for 4D rotation (ZW plane)
+        mat4 rotation4dZW(float angle) {
+            return mat4(
+                1.0, 0.0, 0.0, 0.0,
+                0.0, 1.0, 0.0, 0.0,
+                0.0, 0.0, cos(angle), -sin(angle),
+                0.0, 0.0, sin(angle), cos(angle)
+            );
+        }
+
+        void main() {
+            vRandom = aRandom;
+            
+            // Imagine a 4D hypercube projected down. We use a 4th coordinate 'w'.
+            vec4 pos4D = vec4(position, 1.0); // Use 1.0 as the 'w' component base
+
+            // Apply 4D Rotation over time
+            pos4D *= rotation4dZW(uTime * 0.5 + aRandom);
+
+            // Project back to 3D (Stereographic projection-ish)
+            vec3 pos3D = pos4D.xyz / (2.0 - pos4D.w); // Perspective divide by W
+
+            // Add some "glitch" movement based on randomness
+            pos3D.x += sin(uTime * 2.0 + aRandom * 10.0) * 0.1 * aRandom;
+            
+            vec4 mvPosition = modelViewMatrix * vec4(pos3D * 4.0, 1.0); // Scale it up
+            
+            // Size attenuation (points get smaller further away)
+            gl_PointSize = (10.0 * aRandom + 5.0) * (1.0 / -mvPosition.z);
+            gl_Position = projectionMatrix * mvPosition;
+        }
+    </script>
+
+    <script type="x-shader/x-fragment" id="fragmentShader">
+        uniform float uTime;
+        varying float vRandom;
+
+        void main() {
+            // Create a circular point shape
+            float strength = distance(gl_PointCoord, vec2(0.5));
+            strength = 1.0 - step(0.5, strength);
+
+            // Color palette: Term Green to Cyber Blue
+            vec3 color = mix(vec3(0.0, 1.0, 0.25), vec3(0.0, 0.8, 1.0), vRandom);
+            
+            // Make them blink/pulse randomly
+            float pulse = sin(uTime * 5.0 + vRandom * 20.0) * 0.5 + 0.5;
+            color *= pulse;
+
+            gl_FragColor = vec4(color * strength, strength);
+        }
+    </script>
+
+
+    <script>
+        // --- BOOT SEQUENCE JS ---
+        const bootText = document.getElementById('boot-text');
+        const bootScreen = document.getElementById('boot-screen');
+        const messages = [
+            "> MOUNTING VIRTUAL DRIVES...",
+            "> BYPASSING FIREWALL...",
+            "> DECRYPTING USER DATA...",
+            "> WELCOME, ROOT_USER."
+        ];
+        let msgIndex = 0;
+
+        function typeBoot() {
+            if (msgIndex < messages.length) {
+                bootText.innerHTML += messages[msgIndex] + "<br>";
+                msgIndex++;
+                setTimeout(typeBoot, 600);
+            } else {
+                setTimeout(() => {
+                    gsap.to(bootScreen, { opacity: 0, duration: 1, onComplete: () => bootScreen.style.display = 'none' });
+                }, 1000);
+            }
+        }
+        typeBoot();
+
+
+        // --- THREE.JS 4D TESSERACT SETUP ---
+        const scene = new THREE.Scene();
+        // Use an orthographic camera for a more "technical schematic" look
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 15;
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.getElementById('webgl-canvas').appendChild(renderer.domElement);
+
+        // 1. GEOMETRY: A Cloud of points in a cube shape
+        const geometry = new THREE.BufferGeometry();
+        const count = 5000;
+        const positions = new Float32Array(count * 3);
+        const randoms = new Float32Array(count);
+
+        for(let i = 0; i < count * 3; i+=3) {
+            // Create a cube shape from -1 to 1
+            positions[i] = (Math.random() - 0.5) * 2;
+            positions[i+1] = (Math.random() - 0.5) * 2;
+            positions[i+2] = (Math.random() - 0.5) * 2;
+            randoms[i/3] = Math.random(); // Unique value for each point
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('aRandom', new THREE.BufferAttribute(randoms, 1));
+
+        // 2. MATERIAL: The Custom Shader
+        const material = new THREE.ShaderMaterial({
+            vertexShader: document.getElementById('vertexShader').textContent,
+            fragmentShader: document.getElementById('fragmentShader').textContent,
+            uniforms: {
+                uTime: { value: 0 },
+            },
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending // Makes them glow when overlapping
+        });
+
+        const tesseract = new THREE.Points(geometry, material);
+        scene.add(tesseract);
+
+        // --- POST PROCESSING (BLOOM & SCANLINES) ---
+        const composer = new THREE.EffectComposer(renderer);
+        composer.addPass(new THREE.RenderPass(scene, camera));
+
+        // Intense Terminal Bloom
+        const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 2.0, 0.5, 0.1);
+        composer.addPass(bloomPass);
+
+        // Film grain and scanlines
+        const filmPass = new THREE.FilmPass(0.35, 0.025, 648, false);
+        composer.addPass(filmPass);
+
+
+        // --- ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+        let mouseX = 0, mouseY = 0;
+
+        function animate() {
+            const elapsedTime = clock.getElapsedTime();
+            material.uniforms.uTime.value = elapsedTime;
+
+            // Rotate the whole structure slowly
+            tesseract.rotation.x = elapsedTime * 0.1;
+            tesseract.rotation.y = elapsedTime * 0.15;
+
+            // Mouse interaction (Tilt the core)
+            tesseract.rotation.x += (mouseY * 0.001 - tesseract.rotation.x) * 0.1;
+            tesseract.rotation.y += (mouseX * 0.001 - tesseract.rotation.y) * 0.1;
+
+            composer.render();
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // --- LISTENERS ---
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX - window.innerWidth / 2;
+            mouseY = e.clientY - window.innerHeight / 2;
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            composer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

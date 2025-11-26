@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAJJU | SYSTEM ARCHITECT</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        :root {
+            --void: #030303;
+            --neon: #3b82f6; /* Silicon Blue */
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --text-dim: #6b7280;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; cursor: none; }
+        
+        body {
+            background-color: var(--void);
+            color: var(--text-main);
+            font-family: 'Space Mono', monospace;
+            overflow-x: hidden;
+        }
+
+        /* --- GRAIN OVERLAY (Cinema Feel) --- */
+        .grain {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 9000;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+
+        /* --- CUSTOM CURSOR --- */
+        .cursor {
+            position: fixed; width: 20px; height: 20px;
+            border: 1px solid var(--neon);
+            border-radius: 50%;
+            pointer-events: none; z-index: 10000;
+            transition: transform 0.1s;
+            mix-blend-mode: difference;
+        }
+        .cursor.active { background: var(--neon); transform: scale(0.5); }
+
+        /* --- 3D CANVAS --- */
+        #warp-drive {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+        }
+
+        /* --- HUD MENU (Fixed Left) --- */
+        .hud-nav {
+            position: fixed; left: 40px; top: 50%; transform: translateY(-50%);
+            z-index: 100; display: flex; flex-direction: column; gap: 20px;
+        }
+        .hud-item {
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            transform: rotate(180deg);
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: 0.3s;
+            position: relative;
+            padding: 10px 0;
+        }
+        .hud-item::before {
+            content: ''; position: absolute; right: -10px; top: 50%;
+            width: 1px; height: 0%; background: var(--neon);
+            transition: 0.3s;
+        }
+        .hud-item:hover, .hud-item.active { color: var(--neon); }
+        .hud-item:hover::before { height: 100%; top: 0; }
+
+        /* --- LAYOUT UTILS --- */
+        section { min-height: 100vh; padding: 0 10%; display: flex; align-items: center; position: relative; border-bottom: 1px solid rgba(255,255,255,0.02); }
+        .container { width: 100%; max-width: 1400px; margin: 0 auto; }
+        
+        /* --- TYPOGRAPHY --- */
+        .mega-title {
+            font-family: 'Syncopate', sans-serif;
+            font-weight: 700;
+            font-size: 7vw;
+            line-height: 0.9;
+            text-transform: uppercase;
+            mix-blend-mode: exclusion;
+        }
+        .tagline { color: var(--neon); letter-spacing: 4px; margin-bottom: 20px; display: block; }
+
+        /* --- HERO & PROFILE --- */
+        .hero-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 50px; align-items: center; }
+        
+        .profile-scanner {
+            position: relative;
+            width: 100%; aspect-ratio: 0.8;
+            border: 1px solid var(--border);
+            padding: 10px;
+        }
+        .profile-scanner img {
+            width: 100%; height: 100%; object-fit: cover;
+            filter: grayscale(100%) brightness(0.8);
+            transition: 0.5s;
+        }
+        .scan-line {
+            position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+            background: var(--neon);
+            box-shadow: 0 0 10px var(--neon);
+            animation: scan 3s infinite linear;
+            z-index: 2;
+        }
+        .profile-scanner:hover img { filter: grayscale(0%); }
+
+        /* --- BUTTONS --- */
+        .btn-glitch {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 20px 40px;
+            border: 1px solid var(--neon);
+            color: var(--neon);
+            text-decoration: none;
+            text-transform: uppercase;
+            font-weight: bold;
+            position: relative;
+            overflow: hidden;
+            transition: 0.3s;
+            background: rgba(59, 130, 246, 0.05);
+            cursor: pointer;
+        }
+        .btn-glitch::before {
+            content: ''; position: absolute; top: 0; left: -100%;
+            width: 100%; height: 100%; background: var(--neon);
+            transition: 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            z-index: -1;
+        }
+        .btn-glitch:hover { color: #000; }
+        .btn-glitch:hover::before { left: 0; }
+
+        /* --- PROJECT CARDS --- */
+        .project-scroll {
+            display: flex; gap: 40px; overflow-x: auto; padding-bottom: 40px;
+            scrollbar-width: none; /* Firefox */
+        }
+        .project-card {
+            min-width: 400px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            padding: 20px;
+            transition: 0.3s;
+        }
+        .project-card:hover { transform: translateY(-10px); border-color: var(--neon); }
+        .p-image {
+            width: 100%; height: 250px; object-fit: cover; margin-bottom: 20px;
+            filter: sepia(50%) hue-rotate(190deg) saturate(300%);
+        }
+        .project-card:hover .p-image { filter: none; }
+
+        /* --- CONTACT SECTION --- */
+        .contact-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 50px;
+            margin-top: 50px;
+        }
+        .email-link {
+            font-size: 4vw; color: #fff; text-decoration: none;
+            font-family: 'Syncopate', sans-serif; font-weight: 700;
+            transition: 0.3s; display: block;
+            margin-bottom: 30px;
+        }
+        .email-link:hover { color: var(--neon); letter-spacing: 5px; }
+
+        .social-row { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 40px; }
+        .social-item {
+            border: 1px solid var(--border); padding: 10px 20px;
+            color: var(--text-dim); text-decoration: none;
+            transition: 0.3s;
+        }
+        .social-item:hover { border-color: var(--neon); color: var(--neon); }
+
+        /* --- ANIMATIONS --- */
+        @keyframes scan { 0% { top: 0%; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+
+        @media(max-width: 900px) {
+            .hud-nav { display: none; }
+            .hero-grid, .contact-grid { grid-template-columns: 1fr; }
+            .mega-title { font-size: 12vw; }
+            .profile-scanner { max-width: 300px; margin: 0 auto; }
+            .email-link { font-size: 8vw; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="grain"></div>
+    <div class="cursor"></div>
+    <div id="warp-drive"></div>
+
+    <nav class="hud-nav">
+        <div class="hud-item" onclick="scrollToSec('contact')">CONTACT</div>
+        <div class="hud-item" onclick="scrollToSec('stack')">SYSTEMS</div>
+        <div class="hud-item" onclick="scrollToSec('work')">PROJECTS</div>
+        <div class="hud-item active" onclick="scrollToSec('hero')">HOME</div>
+    </nav>
+
+    <section id="hero">
+        <div class="container hero-grid">
+            <div class="hero-text">
+                <span class="tagline scramble">/// SENIOR ARCHITECT // SAJJU</span>
+                <h1 class="mega-title">
+                    DIGITAL<br>
+                    REALITY<br>
+                    <span style="color: transparent; -webkit-text-stroke: 2px var(--neon);">DESIGNER</span>
+                </h1>
+                
+                <div style="margin-top: 30px; max-width: 500px; color: var(--text-dim); margin-bottom: 40px;">
+                    Building the interface between human intent and machine logic. 
+                    Specialized in high-performance web applications and 3D web environments.
+                </div>
+
+                <a href="YOUR_RESUME.pdf" download class="btn-glitch" data-hover="DOWNLOAD_INIT">
+                    <span>[ DOWNLOAD_CV.PDF ]</span>
+                </a>
+            </div>
+
+            <div class="profile-scanner">
+                <div class="scan-line"></div>
+                <img src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=1000&auto=format&fit=crop" alt="Sajju Profile">
+                
+                <div style="position: absolute; bottom: 10px; right: 10px; font-size: 0.7rem; color: var(--neon); background: rgba(0,0,0,0.8); padding: 2px 5px;">
+                    ID: 8492_SJ
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="work">
+        <div class="container">
+            <div class="tagline">/// DEPLOYED_PROJECTS</div>
+            <h2 style="font-size: 3rem; margin-bottom: 50px;">SELECTED WORKS</h2>
+            
+            <div class="project-scroll">
+                <div class="project-card">
+                    <img src="https://images.unsplash.com/photo-1614726365723-49faaa568d1b?q=80&w=1000&auto=format&fit=crop" class="p-image" alt="Nano Banana 1">
+                    <h3>CYBER_DASH</h3>
+                    <p style="color:var(--text-dim); font-size: 0.9rem; margin-top: 10px;">React / Three.js / Data Viz</p>
+                </div>
+                <div class="project-card">
+                    <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop" class="p-image" alt="Nano Banana 2">
+                    <h3>NEURAL_NET</h3>
+                    <p style="color:var(--text-dim); font-size: 0.9rem; margin-top: 10px;">AI Integration / Python</p>
+                </div>
+                <div class="project-card">
+                    <img src="https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?q=80&w=1000&auto=format&fit=crop" class="p-image" alt="Nano Banana 3">
+                    <h3>VOID_ECOMMERCE</h3>
+                    <p style="color:var(--text-dim); font-size: 0.9rem; margin-top: 10px;">Next.js / Stripe / GSAP</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="stack">
+        <div class="container">
+            <div class="tagline">/// SYSTEM_CORE</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border);">
+                <div style="background: var(--void); padding: 40px; text-align: center;">
+                    <h3 style="color: var(--neon)">PYTHON</h3>
+                    <p style="font-size: 0.8rem; margin-top: 10px;">BACKEND ARCHITECTURE</p>
+                </div>
+                <div style="background: var(--void); padding: 40px; text-align: center;">
+                    <h3 style="color: var(--neon)">REACT</h3>
+                    <p style="font-size: 0.8rem; margin-top: 10px;">COMPONENT SYSTEMS</p>
+                </div>
+                <div style="background: var(--void); padding: 40px; text-align: center;">
+                    <h3 style="color: var(--neon)">WEBGL</h3>
+                    <p style="font-size: 0.8rem; margin-top: 10px;">IMMERSIVE 3D</p>
+                </div>
+                <div style="background: var(--void); padding: 40px; text-align: center;">
+                    <h3 style="color: var(--neon)">FIGMA</h3>
+                    <p style="font-size: 0.8rem; margin-top: 10px;">UI/UX PROTOTYPING</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="contact">
+        <div class="container">
+            <div class="tagline">/// INITIALIZE_CONNECTION</div>
+            <div class="contact-grid">
+                <div>
+                    <h2 style="font-size: 2rem; margin-bottom: 20px;">READY TO DEPLOY?</h2>
+                    <p style="color: var(--text-dim); max-width: 400px; margin-bottom: 40px;">
+                        Available for freelance and full-time opportunities. 
+                        Let's build the future of the web together.
+                    </p>
+                    
+                    <div class="social-row">
+                        <a href="#" class="social-item">LINKEDIN</a>
+                        <a href="#" class="social-item">GITHUB</a>
+                        <a href="#" class="social-item">TWITTER</a>
+                        <a href="#" class="social-item">INSTAGRAM</a>
+                    </div>
+
+                    <a href="YOUR_RESUME.pdf" download class="btn-glitch">
+                        <span>[ DOWNLOAD_RESUME_FINAL.PDF ]</span>
+                    </a>
+                </div>
+
+                <div style="display: flex; flex-direction: column; justify-content: center;">
+                    <a href="mailto:support@sajjadacademy.com" class="email-link">HELLO@<br>SAJJAD ACADEMY</a>
+                    <div style="font-size: 0.8rem; color: var(--text-dim);">
+                        <span class="blink">●</span> SYSTEM STATUS: ONLINE
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // --- 1. THREE.JS WARP TUNNEL (The "Shock" Effect) ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x030303, 0.002);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('warp-drive').appendChild(renderer.domElement);
+
+        const geometry = new THREE.BufferGeometry();
+        const counts = 6000;
+        const positions = new Float32Array(counts * 3);
+
+        for(let i=0; i < counts * 3; i+=3){
+            positions[i] = (Math.random() - 0.5) * 100; // x
+            positions[i+1] = (Math.random() - 0.5) * 100; // y
+            positions[i+2] = (Math.random() - 0.5) * 500; // z
+        }
+
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const material = new THREE.PointsMaterial({
+            color: 0x3b82f6,
+            size: 0.15,
+            transparent: true,
+            opacity: 0.8
+        });
+
+        const starField = new THREE.Points(geometry, material);
+        scene.add(starField);
+
+        camera.position.z = 5;
+
+        // Interaction State
+        let scrollSpeed = 0;
+        let mouseX = 0;
+        let mouseY = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const positions = starField.geometry.attributes.position.array;
+
+            for(let i=2; i < counts * 3; i+=3){
+                positions[i] += 0.2 + (scrollSpeed * 0.5);
+                if(positions[i] > 20) { positions[i] = -400; }
+            }
+            starField.geometry.attributes.position.needsUpdate = true;
+
+            starField.rotation.x += (mouseY * 0.0005 - starField.rotation.x) * 0.1;
+            starField.rotation.y += (mouseX * 0.0005 - starField.rotation.y) * 0.1;
+
+            scrollSpeed *= 0.95;
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- 2. GSAP SCROLL & INTERACTION ---
+        gsap.registerPlugin(ScrollTrigger);
+
+        let lastScrollTop = 0;
+        window.addEventListener("scroll", () => {
+            const st = window.pageYOffset;
+            const delta = Math.abs(st - lastScrollTop);
+            scrollSpeed += delta * 0.05;
+            lastScrollTop = st;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            const cursor = document.querySelector('.cursor');
+            cursor.style.transform = `translate(${e.clientX - 10}px, ${e.clientY - 10}px)`;
+            mouseX = e.clientX - window.innerWidth / 2;
+            mouseY = e.clientY - window.innerHeight / 2;
+        });
+
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890@#$%&";
+        document.querySelectorAll('.scramble').forEach(el => {
+            el.addEventListener('mouseover', event => {  
+                let iteration = 0;
+                const originalText = event.target.innerText;
+                const interval = setInterval(() => {
+                    event.target.innerText = originalText
+                        .split("")
+                        .map((letter, index) => {
+                            if(index < iteration) return originalText[index];
+                            return letters[Math.floor(Math.random() * 26)]
+                        })
+                        .join("");
+                    
+                    if(iteration >= originalText.length){ 
+                        clearInterval(interval);
+                        event.target.innerText = originalText;
+                    }
+                    iteration += 1/3;
+                }, 30);
+            });
+        });
+
+        const tl = gsap.timeline();
+        tl.from(".mega-title", { y: 100, opacity: 0, duration: 1.5, ease: "power4.out", stagger: 0.2 })
+          .from(".profile-scanner", { scale: 0.8, opacity: 0, duration: 1 }, "-=1")
+          .from(".btn-glitch", { y: 20, opacity: 0 }, "-=0.5");
+
+        document.querySelectorAll('a, .hud-item, .project-card, .btn-glitch').forEach(link => {
+            link.addEventListener('mouseenter', () => document.querySelector('.cursor').classList.add('active'));
+            link.addEventListener('mouseleave', () => document.querySelector('.cursor').classList.remove('active'));
+        });
+
+        function scrollToSec(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
